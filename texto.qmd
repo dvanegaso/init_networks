@@ -1,0 +1,428 @@
+---
+title: "Análisis de Relatoría"
+author: "Daniel Mauricio Vanegas Oliveros"
+format: html
+editor: visual
+---
+:::{.callout collapse ="true"}
+
+## Librerías
+
+No usaré todas pero ajá.
+```{r, warning=FALSE, message=FALSE}
+library(readr)
+library(tidyverse)
+library(tidytext)
+library(magrittr)
+library(wordcloud)
+library(RColorBrewer)
+library(reshape2)
+library(ngram)
+library(igraph)
+library(purrr)
+library(topicmodels)
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(gridExtra)
+library(visNetwork)
+```
+:::
+
+Guardado de texto. Supongo que el escrito [Propuestas para la Democratización de la vida y del Gobierno Universitario](https://constituyenteuniversitaria.unal.edu.co/archivos/documentos/claustros/Propuestas_para_la_democratizacion_de_la_vida_y_el_gobierno_universitario.pdf) es la relatoría que se menciona en clase. 
+
+:::{.callout collapse ="true"}
+
+## Cargado de texto
+
+```{r, warning=FALSE, message=FALSE}
+setwd("C:/Users/thetr/Desktop/Redes/Talleres 1 y 2")
+
+cap = read_lines("relatoria.txt") # se cargan las líneas
+
+stopwords_es = tibble( # palabras stopwords que no agregan nada al análisis
+  word = unlist(c(read.table("stopwords español.txt",
+                             quote = "\"",
+                             comment.char = ""))),
+  lexicon = "custom"
+)
+
+# ---------- palabras de análisis de sentimientos ------------
+
+positive = read_csv("positive_words_es.txt",
+                    col_names = "word",
+                    show_col_types = F) %>%
+  mutate(sentiment = "Positivo") # palabr
+
+negative = read_csv("negative_words_es.txt",
+                    col_names = "word",
+                    show_col_types = F) %>%
+  mutate(sentiment = "Positivo")
+```
+
+:::
+
+## Limpieza y Tokenizado
+
+Para realizar análisis de palabras es necesario primero separar las palabras, remover las palabras innecesarias (como artículos) y normalizarlas (remover acentos):
+
+:::{.callout collapse ="true"}
+
+## Código
+
+```{r, message=FALSE}
+  reemplazo = list(
+    'á' = 'a',
+    'é' = 'e',
+    'í' = 'i',
+    'ó' = 'o',
+    'ú' = 'u'
+  )
+    
+    # indexación de líneas
+    cap = tibble(
+      line = seq_along(cap), # indexación por linea
+      text = cap             # texto original linea por linea
+    )
+    
+    # tokenización
+    cap = cap %>%
+      unnest_tokens(
+        input = text, 
+        output = word) %>% # un token por fila
+      filter(!is.na(word)) # se eliminan palabras vacías o NA
+    
+    # filtrado de números (los borré a mano en el texto original)
+    
+    cap = cap %>%
+      filter(!grepl(
+        pattern = "[0-9]",
+        x = word)) # eliminación de palabras con dígitos 
+    
+    # deleción de stop words
+    cap = cap %>%
+      anti_join(x = ., y = stopwords_es) # se borran las stop words
+    
+    # deleción de acentos
+    cap = cap %>%
+      mutate(word = chartr(
+        old = names(reemplazo) %>% str_c(collapse = ""),
+        new = reemplazo %>% str_c(collapse = ""),
+        x = word
+      ))
+```
+
+:::
+
+
+## Análisis Inicial
+
+:::{.callout collapse ="true"}
+
+## Código
+
+```{r}
+cap %>%
+  count(word, sort = TRUE) %>%
+  filter(n > 20) %>%
+  mutate(word = reorder(word, n)) %>%
+  ggplot(aes(x = word, y = n)) +
+  geom_col(fill = "green4", alpha = 0.8) +
+  theme_light() +
+  coord_flip() +
+  xlab(NULL) +
+  ylab("Frecuencia") +
+  ggtitle("Propuestas para la Democratización de la vida y del Gobierno Universitario") -> p1
+
+```
+
+:::
+
+A continuación se muestran las palabras más mencionadas dentro del texto.
+
+```{r, echo = FALSE}
+
+p1
+
+```
+
+Para otra interpretación podemos hacer una nube de palabras:
+
+```{r, echo = FALSE , warning=FALSE}
+
+set.seed(123)
+cap %>%
+  count(word, sort = TRUE) %>%
+  with(wordcloud(
+    words = word,
+    freq = n,
+    max.words = 20,
+    colors = "green4"
+  ))
+```
+
+## Análisis de Sentimientos
+
+Con una base de datos para palabras positivas y negativas respectivamente se pueden revisar las emociones trabajadas en el texto de la relatoría.
+
+:::{.callout collapse ="true"}
+
+## Código
+
+```{r, message=FALSE}
+sentiment_words <- bind_rows(positive, negative)
+
+feelingplot = list()
+
+  cap %>%
+    inner_join(sentiment_words) %>%
+    count(word, sentiment, sort = TRUE) %>%
+    filter(n > 2) %>%
+    mutate(n = ifelse(sentiment == "Negativo", -n, n)) %>%       # Valores negativos para palabras negativas
+    mutate(word = reorder(word, n)) %>%
+    ggplot(aes(x = word, y = n, fill = sentiment)) +
+    geom_col() +
+    scale_fill_manual(values = brewer.pal(8, "Dark2")[c(2, 5)]) +
+    coord_flip(ylim = c(-7, 7)) +
+    labs(
+      title = paste0("Palabras"),
+      y = "Frecuencia",
+      x = NULL
+    ) +
+    theme_minimal() -> feelingplot
+```
+:::
+
+```{r, echo = FALSE}
+feelingplot
+```
+
+
+## Bigrama
+
+Los bigramas y skipgramas permiten analizar la red de palbras de manera limpia y sencilla dependiendo de las palabras consecutivas con mayor conexión dentro de la red.
+
+:::{.callout collapse ="true"}
+
+## Código
+
+```{r}
+## para evitar problemas de cargado prefiero reescribir el archivo
+
+cap = read_lines("C:/Users/thetr/Desktop/Redes/Talleres 1 y 2/relatoria.txt") # se cargan las líneas
+
+# indexación de líneas
+
+  cap = tibble(
+    line = 1:length(cap),  # Crear índice de línea
+    text = cap             # Asignar texto original
+  )
+  
+  cap %>%
+    unnest_tokens(input = text, output = bigram, token = "ngrams", n = 2) %>%
+    filter(!is.na(bigram)) -> cap_bi  # Importante: eliminar posibles NAs
+
+cap_bi %>%
+    separate(bigram, c("word1", "word2"), sep = " ") %>%
+    
+    # Eliminar bigramas con números
+    filter(!grepl(pattern = '[0-9]', x = word1)) %>%
+    filter(!grepl(pattern = '[0-9]', x = word2)) %>%
+    
+    # Eliminar stop words en ambas posiciones
+    filter(!word1 %in% stopwords_es$word) %>%
+    filter(!word2 %in% stopwords_es$word) %>%
+    
+    # Normalizar acentos
+    mutate(word1 = chartr(
+      old = names(reemplazo) %>% str_c(collapse = ''), 
+      new = reemplazo %>% str_c(collapse = ''), 
+      x = word1)) %>%
+    mutate(word2 = chartr(
+      old = names(reemplazo) %>% str_c(collapse = ''), 
+      new = reemplazo %>% str_c(collapse = ''), 
+      x = word2)) %>%
+    
+    # Eliminar posibles NAs
+    filter(!is.na(word1)) %>%
+    filter(!is.na(word2)) %>%
+    
+    # Contar combinaciones más frecuentes
+    count(word1, word2, sort = TRUE) %>%
+    rename(weight = n) -> cap_bi_count  # importante para la conformación de la red
+  grafos = cap_bi_count%>%
+    filter(weight > 1)%>% # se filtran nodos con uno o menos de grado en la red
+    graph_from_data_frame(directed = FALSE)
+  # Asignar componentes conexas a los vértices usando components()
+  V(grafos)$cluster <- components(graph = grafos)$membership
+  V(grafos)$size = strength(grafos)
+  
+  # Extraer la componente conexa más grande
+  gcc <- induced_subgraph(
+    graph = grafos, 
+    vids = which(V(grafos)$cluster == which.max(components(graph = grafos)$csize))
+  )
+    
+```
+
+:::
+
+```{r, echo = FALSE}
+V(gcc)$size = degree((gcc))
+V(gcc)$color = rgb(0,4 / 20,(20 -4) / 20)
+visIgraph(gcc, randomSeed = 123)
+```
+
+## Skipgrama
+
+Los skipgramas permiten ver (de forma ligeramente sucia) cuáles palabras se conectan con otras. Recomiendo encarecidamente realizar zoom sobre las graficaciones de palabras realizadas.
+
+:::{.callout collapse ="true"}
+
+## Código
+
+```{r}
+# la única función para olorear clusters
+generar_colores <- function(n, seed = 123) {
+  set.seed(seed)
+  
+  colores <- hcl(
+    h = seq(0, 360, length.out = n + 1)[1:n],  # tono distribuido uniformemente
+    c = 80,                                      # saturación
+    l = 55                                       # luminosidad
+  )
+  return(colores)
+}
+
+## para evitar problemas de cargado prefiero reescribir el archivo
+
+cap = read_lines("C:/Users/thetr/Desktop/Redes/Talleres 1 y 2/relatoria.txt") # se cargan las líneas
+
+# indexación de líneas
+    cap = tibble(
+      line = seq_along(cap), # indexación por linea
+      text = cap             # texto original linea por linea
+    )
+    
+    # tokenización
+    cap = cap %>%
+      unnest_tokens(
+        input = text,
+        output = skipgram,
+        token = "ngrams", n = 2) %>% # un token por fila
+      filter(!is.na(skipgram))       # se eliminan palabras vacías o NA
+    
+    # conteo de palabras
+    cap$num_words <- cap$skipgram %>% 
+      map_int(.f = ~ wordcount(.x))
+    
+    # deleción de unigramas
+    cap %<>% 
+      filter(num_words == 2) %>%  # Mantener solo bigramas
+      select(-num_words)          # Eliminar la columna de conteo de palabras
+    
+    cap = cap %>%
+      separate(skipgram, c("word1", "word2"), sep = " ") %>%
+      
+      # Eliminar bigramas con números
+      filter(!grepl(pattern = '[0-9]', x = word1)) %>%
+      filter(!grepl(pattern = '[0-9]', x = word2)) %>%
+      
+      # Eliminar stop words en ambas posiciones
+      filter(!word1 %in% stopwords_es$word) %>%
+      filter(!word2 %in% stopwords_es$word) %>%
+      
+      # Normalizar acentos
+      mutate(word1 = chartr(
+        old = names(reemplazo) %>% str_c(collapse = ''), 
+        new = reemplazo %>% str_c(collapse = ''), 
+        x = word1)) %>%
+      mutate(word2 = chartr(
+        old = names(reemplazo) %>% str_c(collapse = ''), 
+        new = reemplazo %>% str_c(collapse = ''), 
+        x = word2)) %>%
+      
+      # Eliminar posibles NAs
+      filter(!is.na(word1)) %>%
+      filter(!is.na(word2)) %>%
+      
+      # Contar combinaciones más frecuentes
+      count(word1, word2, sort = TRUE) %>%
+      rename(weight = n)
+    
+      # Filtrar bigramas con peso mayor a 0 y crear un grafo no dirigido
+  cap <- cap %>%
+    filter(weight > 0) %>%
+    graph_from_data_frame(directed = FALSE)
+  
+  # Simplificar el grafo (eliminar bucles y aristas redundantes)
+  cap <- igraph::simplify(cap)  # Importante para limpiar el grafo
+  
+  # Crear una componente conexa (subgrafo más grande)
+  V(cap)$cluster <- components(graph = cap)$membership
+  
+  cap_giant <- induced_subgraph(graph = cap,
+                          vids = which(V(cap)$cluster == which.max(components(graph = cap)$csize)))
+  
+  # Agrupamiento de Componentes
+  
+  agrupamiento = igraph::cluster_fast_greedy(cap_giant)
+  
+  nclust = length(table(membership(agrupamiento)))
+  
+  coloracion = cbind(1:nclust, generar_colores(nclust))
+  
+  coloracion = setNames(coloracion[,2],coloracion[,1])
+  
+  V(cap_giant)$color = coloracion[as.character(membership(agrupamiento))]
+  
+  # descriptivas de la red
+  
+  distancias = distances(graph = cap); distancias = distancias[is.finite(distancias)]
+  
+  Descriptivas = c(Grado_Medio = mean(igraph::degree(cap), na.rm = T),
+                            Densidad = mean(igraph::edge_density(cap), na.rm = T),
+                            Transitividad = mean(igraph::transitivity(cap), na.rm = T),
+                            Cercanía = mean(igraph::closeness(cap), na.rm = T),
+                            Intermediación = mean(igraph::betweenness(cap), na.rm = T),
+                            Diámetro = igraph::diameter(cap),
+                            Asortatividad = igraph::assortativity(cap, values = V(cap)),
+                            Distancia_Media = mean(distancias))
+  
+  Importancia = tibble(word = V(cap_giant)$name, eigen = eigen_centrality(cap_giant)$vector)
+  Importancia %<>%
+    arrange(desc(eigen))
+    
+```
+
+:::
+
+```{r, echo = FALSE}
+V(cap_giant)$size = degree(cap_giant)
+visIgraph(cap_giant, randomSeed = 123)
+```
+
+Es recomendable explorar el grafo de forma completa para realizar conclusiones sobre el texto que no hayan sido encontradas desde el bigrama o el análisis de sentimientos.
+
+A continuación se muestran varias medidas de la red:
+
+```{r, echo = FALSE}
+knitr::kable(Descriptivas,
+             col.names = c("Medida", "Valor"),
+             row.names = T)
+```
+
+Y tambien se muestran las palabras de mayor importancia (eigen centralidad) dentro de la red:
+
+```{r, echo = FALSE}
+knitr::kable(head(Importancia, n = 20), col.names = c("Palabra", "Centralidad Propia"))
+```
+
+
+## Referencias
+
+Gran parte del código fue extraído del módulo [Minería de Texto](https://rpubs.com/jstats1702/1425172) de la clase **Análisis Estadístico de Redes**, dictado por el profesor Juan Camilo Sosa Martinez. El [texto revisado](https://constituyenteuniversitaria.unal.edu.co/archivos/documentos/claustros/Propuestas_para_la_democratizacion_de_la_vida_y_el_gobierno_universitario.pdf) fue consultado el 1 de junio de 2026 en la página de la [constituyente](https://constituyenteuniversitaria.unal.edu.co/claustros).
+
+
+

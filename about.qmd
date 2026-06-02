@@ -1,0 +1,1220 @@
+---
+title: "Taller 2 -  Análisis Estadístico de Redes"
+author: "Daniel Mauricio Vanegas Oliveros"
+---
+
+## Punto 1
+
+Demostración: Tomando en cuenta que las redes no dirigidas satisfacen que:
+
+$$\mathbf{Y} = \mathbf{Y}'$$ Ello implica que para cada $i, j \in n$:
+
+$$y_{ij} = y_{ji}$$ De esta manera se tiene que:
+
+$$d^\in_i = \sum_{j:i\neq j}y_{ij} = \sum_{j:i\neq j}y_{ji} = d^\text{out}_i$$
+
+## Punto 2
+
+### a.
+
+Demostración: Siguiendo el razonamiento de la demostración anterior, donde partimos de que $\mathbf{Y} = \mathbf{Y}'$; sean $\bar{y}^\text{in}$ las media global de interacciones que ingresan a los nodos y $\bar{y}^\text{out}$ la media global de interacciones que salen de los nodos. De esta forma:
+
+$$\bar{y}^\text{in} = \frac{1}{n(n-1)}\sum_{i,j:i\neq j}y_{ij} = \frac{1}{n(n-1)}\sum_{i,j:i\neq j}y_{ji} =\bar{y}^\text{out}$$
+
+## Punto 3
+
+### a.
+
+En un grafo círculo con nodos $\{ v_1,v_2,\dots,v_n \}$, se tiene que para todo nodo $v_i$ existen solamente dos nodos $v_{i-1}$ y $v_{i+1}$ con los que se conecta; particularmente para el primer $v_1$, su conexión anterior es $v_n$ y para $v_n$, su conexión posterior es $v_1$. Esto implica que $degree(v_i) = 2\forall i \leq n$.
+
+### b.
+
+Para cada nodo hay dos posibilidades, o bien $v_i$ es el hub, o $v_i$ es un nodo externo. En el primer caso, el grado promedio del nodo hub es $\frac{n-1}{n}$, en el otro caso el grado nodos externos es $\frac{1}{n}$. Como se tienen $n-1$ nodos externos, el grado de todos sumados es también $\frac{n-1}{n}$. Por principio de suma, al ser casos disyuntos, se tiene que el grado promedio de todos es $\frac{2(n-1)}{n}$. Tomando límite por L'Hopital se concluque que: $$\lim_{n \rightarrow \infty}\frac{2(n-1)}{n} = 2$$
+
+## Punto 4
+
+```{r, echo=FALSE, message=FALSE}
+library(igraph)
+Grafo.4 = graph_from_literal(1-2,2-5,5-1,6-1,4-1,6-3,3-4)
+set.seed(955)
+plot(Grafo.4)
+```
+
+- **Senderos**: *a* y *b* son senderos, ya que no repiten aristas.
+- **Circuitos**: Ninguno es circuito porque ninguna caminata empieza en el mismo vértice donde empezó.
+- **Ciclos**: Ya que ninguna es circuito, tampoco se verán circuitos en los que no se repitan nodos (ciclo).
+
+## Punto 5
+
+```{r, message= FALSE, echo = FALSE}
+library(igraph)
+library(knitr)
+setwd("C:/Users/thetr/Desktop/Redes/Taller 2")
+load("comtrade.RData")
+```
+
+### a.
+
+El objeto creado es la matriz $\textbf{Y}_{30\times30}$:
+
+```{r}
+Y = apply(X = comtrade[,,c(5:6),], MARGIN = c(1,2), FUN = mean)
+heatmap(Y,
+        Rowv = NA, 
+        Colv = NA, scale = "none")
+```
+
+### b
+
+```{r}
+par(mfrow = c(1,2))
+dotchart(rowMeans(Y, na.rm = T),
+         main = "Medias de las Filas",
+         pch = 19,
+         color = "darkblue",
+         cex = 0.7)
+hist(rowMeans(Y, na.rm = T),
+     main = "Histograma de las Filas", 
+     col = "darkblue", 
+     breaks = 30,
+     ylim = c(0,6), xlab = "Crecimiento Económico", ylab = "Frecuencia")
+```
+
+Se puede suponer que estos promedios sean exportaciones hacia otros países.
+
+### c.
+
+```{r}
+par(mfrow = c(1,2))
+dotchart(colMeans(Y, na.rm = T),
+         main = "Medias de las Columnas",
+         pch = 19,
+         color = "darkred",
+         cex = 0.7)
+hist(colMeans(Y, na.rm = T),
+     main = "Histograma de las Columnas", 
+     col = "darkred", 
+     breaks = 30,
+     ylim = c(0,6), xlab = "Crecimiento Económico", ylab = "Frecuencia")
+```
+
+Estas medias se pueden interpretar como importaciones de otros países.
+
+### d.
+
+Se calcula la media de las columnas y filas de la matriz de medias:
+
+```{r}
+kable(data.frame(Filas = mean(rowMeans(Y, na.rm = T)),
+                 Columnas = mean(colMeans(Y, na.rm = T))),
+      digits = 10)
+```
+
+Se ve que las medias de ambas columnas y filas son iguales.
+
+### e.
+
+Se calcula la desviación estándar de las columnas y filas de la matriz de medias:
+
+```{r}
+kable(data.frame(Filas = sd(rowMeans(Y, na.rm = T)),
+                 Columnas = sd(colMeans(Y, na.rm = T))),
+      digits = 10)
+```
+
+Acá ya se puede notar que ambas difieren; esto puede ser señal de que hay una diferencia en cómo crecieron económicamente los países comparándose respecto a otros.
+
+### f.
+
+La correlación calculada entre ambos tipos de medias es:
+
+```{r}
+kable(data.frame(Correlación = cor(colMeans(Y, na.rm = T), rowMeans(Y, na.rm = T))),
+      digits = 10)
+```
+
+Donde el dispersograma con línea de ajuste queda así:
+
+```{r}
+plot(colMeans(Y, na.rm = T),
+     rowMeans(Y, na.rm = T),
+     pch = 16,
+     main = "Dispersograma de Medias",
+     xlab = "Medias de las Columnas",
+     ylab = "Medias de las Filas")
+abline(a = 0, b = 1, col = "skyblue", lwd = 2, lty = 5)
+```
+
+Esto señala que los países con altas exportaciones suelen tener también altas importaciones.
+
+## Punto 6
+
+```{r, echo = FALSE, message=FALSE, warning=FALSE}
+library(igraph)
+library(intergraph)
+library(visNetwork)
+library(arcdiagram)
+library(circlize)
+library(networkD3)
+
+setwd("C:/Users/thetr/Desktop/Redes/Taller 2")
+load("conflict.RData")
+```
+
+```{r}
+Y = as.matrix(dat$Y)
+Grafo.6 = graph_from_adjacency_matrix(Y)
+Grafo.6_edge = as_edgelist(Grafo.6)
+Grafo.6_edge = data.frame(Grafo.6_edge)
+Grafo.6_nodes = data.frame(NodeID = as.numeric(V(Grafo.6) - 1),
+                           Nodesize = igraph::degree(Grafo.6, v = V(Grafo.6), mode = "total"))
+```
+
+### a.
+
+Usando la graficación básica de **igraph**, se puede realizar este acercamiento básico que toma en cuenta el grado del conflicto de los países para graficarlos:
+
+```{r, warning=FALSE}
+# le brindo un atributo para el color
+Grafo.6.2 = Grafo.6
+most =  max(igraph::degree(Grafo.6.2, mode = "all"))
+V(Grafo.6.2)$degree = igraph::degree(Grafo.6.2, mode = "all") / most
+for (i in 1:length(V(Grafo.6.2))) {
+  if (V(Grafo.6.2)$degree[i] < 0.3){
+    V(Grafo.6.2)$name[i] = NA # remuevo varios países en conflicto.
+  }
+}
+set.seed(758)
+plot(Grafo.6.2,
+     vertex.color = gray(1 - V(Grafo.6.2)$degree),
+     edge.arrow.size = 0.001,
+     vertex.size = 10)
+```
+
+Solamente se muestran los países más conflictivos; Turquía, EEUU, Corea del Norte, China, Irak, y Jordania. Los países se muestran mas oscuros según la cantidad de conflictos en los que se encuentren.
+
+Una aproximación que podría mostrar de forma más general la distribución de los conflictos es con un corrplot de la matriz de incidencias:
+
+```{r}
+corrplot::corrplot(as.matrix(as_adjacency_matrix(Grafo.6)),
+                   is.corr = F,tl.pos = "n")
+```
+
+Este gráfico señala fuertemente la poca cantidad de conflictos que se presentan entre naciones (casi resultando inútil para este análisis por la poca cantidad de puntos entre países). Posteriormente se reforzará esta idea con el análisis de la base.
+
+Acá también dejo el diagrama de cuerdas ya que me parece el que mejor representa el comportamiento de los conflictos entre los países involucrados:
+
+```{r}
+# Se agregan los países conflictivos
+
+V(Grafo.6)$weight = igraph::degree(Grafo.6, v = V(Grafo.6), mode = "all")
+Conf = V(Grafo.6)[weight > 0] # Se toman en cuenta solamente los países en conflicto
+Grafo.6.ind = induced_subgraph(graph = Grafo.6, Conf)
+
+# Chordiagram (Solamente se incluyen países en conflicto)
+set.seed(1932)
+chordDiagram(as_edgelist(Grafo.6.ind))
+```
+
+A pesar de tener una cantidad exagerada de países, el diagrama de cuerdas está precisamente enfocado a cómo se distribuyen las arsitas del grafo. Así, se pueden obtener conclusiones mas enriquecidas; como que las potencias económicas desarrollan conflictos con naciones de otros continentes, no como países como Jordania que buscan conflictos con países más pequeños (seguramente correspondientes a su región).
+
+### b.
+
+```{r}
+igraph::edge_density(Grafo.6)
+```
+
+Esto muestra que los conflictos se suelen concentrar en agrupaciones como regiones o recursos naturales necesitados y ofrecidos por cada nación. No es un fenómeno que interconecte a todos los países. De todas formas, si realizáramos una red diádica con continentes, grupos económicos, pertenencia a la OPEP, etc. podríamos encontrarnos con redes proyectadas de mayor densidad.
+
+### c.
+
+```{r}
+# Extraigo la información:
+In.6 = igraph::degree(Grafo.6, v = V(Grafo.6), mode = "in")
+Out.6 = igraph::degree(Grafo.6, v = V(Grafo.6), mode = "out")
+
+n = igraph::vcount(Grafo.6)
+```
+
+#### Distribución In
+
+```{r}
+in.m = round(mean(In.6), digits = 3)
+in.sd = round(sd(In.6), digits = 3)
+
+hist(In.6,
+     breaks = n,
+     main = paste("Media =",in.m," y Desv. Estándar =",in.sd),
+     xlab = "Conteo según número de Conflictos Recibidos",
+     ylab = "Frecuencia",
+     col = "skyblue",
+     xlim = c(0,40),
+     ylim = c(0,60))
+```
+
+En promedio los países de esta base han recibido al menos 2 conflictos del exterior. Es de notar que hay un país que ha recibido una cantidad particularmente alta de conflictos. Revisando:
+
+```{r}
+In.6[In.6 == 40]
+```
+
+Que es famoso precisamente por la inestabilidad política dentro y fuera de sus fronteras.
+
+#### Distribución Out
+
+```{r}
+out.m = round(mean(Out.6), digits = 3)
+out.sd = round(sd(Out.6), digits = 3)
+
+hist(Out.6,
+     breaks = n,
+     main = paste("Media =",out.m," y Desv. Estándar =",out.sd),
+     xlab = "Conteo según número de Conflictos Emitidos",
+     ylab = "Frecuencia",
+     col = "darkred",
+     xlim = c(0,40),
+     ylim = c(0,60))
+```
+
+Se me hace llamativo que ambas distribuciones son de tipo Cero-Inflado, esto indica que la mayoría de países prefieren evitar el conflicto con otros; independiente de que si reciben o emiten.
+
+Algo interesante entre ambos gráficos es que es considerablemente mayor la cantidad de países los cuales no han emitido un conflicto que la cantidad de países afectados por un conflicto del exterior.
+
+### d.
+
+```{r}
+cor(Out.6, In.6)
+```
+
+Es una correlación positiva y notable. Al realizar el dispersograma con línea de ajuste:
+
+```{r}
+plot(Out.6, In.6,
+     pch = 16,
+     main = "Dispersograma de Conflictos",
+     ylab = "Conflictos Recibidos",
+     xlab = "Emisión de Conflicto")
+abline(a = 0, b = 1, col = "red", lwd = 2)
+```
+
+Se puede concluir que los países que más emiten conflictos también tienden a recibir una cantidad considerable de conflictos.
+
+### e.
+
+Gracias al diagrama de cuerdas, los países mas activos son mucho mas sencillos de identificar en este mapa; note que el más conflictivo es Irak, seguido de EEUU, Turquía, Corea del Norte (PRK), Jordana (es el que en proporción más emite conflictos) y China. A continuación una tabla organizada con su número de conflictos:
+
+```{r}
+Conf = data.frame(País = V(Grafo.6),
+                  Conflictos = V(Grafo.6)$weight)
+Conf = Conf[order(Conf$Conflictos, decreasing = T),]
+knitr::kable(head(Conf))
+```
+
+## Punto 7
+
+Crearé una función para realizar rápidamente la tabulación:
+
+```{r}
+tabla.punto.7 = function(Objeto_Igraph){
+  # guardado de medidas
+  degree = igraph::degree(Objeto_Igraph, mode = "all")
+  closeness = igraph::closeness(Objeto_Igraph, mode = "all")
+  betweenness = igraph::betweenness(Objeto_Igraph)
+  eigen = igraph::eigen_centrality(Objeto_Igraph)$vector
+  
+  # tabla
+  knitr::kable(data.frame(Medida = c("Media", "Desv. Estándar"),
+                          Grado = c(mean(degree, na.rm = T),
+                                    sd(degree, na.rm = T)),
+                          Cercanía = c(mean(closeness, na.rm = T),
+                                       sd(closeness, na.rm = T)),
+                          Intermediación = c(mean(betweenness, na.rm = T),
+                                             sd(betweenness, na.rm = T)),
+                          Propia = c(mean(eigen, na.rm = T),
+                                     sd(eigen, na.rm = T))))
+}
+```
+
+#### Grafo 1
+
+```{r}
+Grafo.7.1 = graph_from_literal(1-2,3-2,4-2,5-2)
+tabla.punto.7(Grafo.7.1)
+```
+
+- Se puede ver la heterogeneidad del grafo con la desviación estándar de los grados.
+- El acceso entre los nodos (cercanía) es considerablemente bajo ya que los nodos laterales deben cruzar por el nodo central para llegar a otro nodos lateral.
+- El nodo central es el que aumenta la intermediación de los nodos, su existencia implica que el grafo esté completo.
+- Se puede interpretar a la medida "propia" como de influencia en la red. Casi todos los puntos tienen la misma medida por estar conectados al hub.
+
+#### Grafo 2
+
+```{r}
+Grafo.7.2 = graph_from_literal(1-2,2-3,3-4,3-5)
+tabla.punto.7(Grafo.7.2)
+```
+
+- El grado señala que la conexión entre nodos es mas homogénea, ya que no existe un hub central de donde se conecten todos los puntos.
+- La cercanía disminuye ya que a pesar de haber un nodo de grado 3, la distancia geodésica aumentó entre nodos.
+- La intermediación aumentó ya que el nodo de grado 3 sigue siendo sustancialmente importante para la conectividd de la red.
+- Los puntos siguen manteniendo influencia ya que están conectados al hub central de forma directa o indirecta.
+
+#### Grafo 3
+
+```{r}
+Grafo.7.3 = graph_from_literal(1-2,2-3,3-4,4-5)
+tabla.punto.7(Grafo.7.3)
+```
+
+- El grado tiene una desviación estándar baja ya que los nodos solamente tienen 1 o 2 nodos conectándose con ellos. No hay hubs muy marcados.
+- La cercanía bajó considerablemente ya que las conexiones entre varios puntos distintos de la red implican atravezarla completa o parcialmente. No hay atajos. Esto va de la mano con que la intermediación haya aumentado.
+
+#### Grafo 4
+
+```{r}
+Grafo.7.4 = graph_from_literal(1-2,2-3,3-4,4-5,5-1)
+tabla.punto.7(Grafo.7.4)
+```
+
+- Ya que todos los nodos se conectan con otros dos nodos, no se presentan hubs de ninguna manera.
+- La cercanía es la menor de todas ya que cualquier camino entre dos nodos no conectados directamente consiste en pasar por uno o mas nodos adicionales.
+- La intermediación también se volvió constante ya que no hay un nodo particularmente relevante para las conexiones.
+- No hay nodos particularmente mejor conectados que otros. Todos están conectados de la misma manera.
+
+## Punto 8
+
+Se procede a simetrizarla débilmente (quitando direccionalidad) y removiendo los nodos aislados:
+
+```{r}
+Grafo.8 = as_undirected(Grafo.6) # se remueve la direccionalidad
+Grafo.8$weight = igraph::degree(Grafo.8, v = V(Grafo.8), mode = "all")
+Conf = V(Grafo.8)[weight > 0]
+Grafo.8 = induced_subgraph(graph = Grafo.8, Conf) # se usa el subgrafo de países
+# en conflicto con otros
+```
+
+### a.
+
+Nuevamente coloco la graficación de diagrama de cuerdas:
+
+```{r}
+set.seed(1932)
+chordDiagram(as_edgelist(Grafo.8))
+```
+
+
+
+### b.
+
+En la siguiente tabla se colocan las métricas disponibles:
+
+```{r}
+tabla.8.b.1 = data.frame(Medida = c("Media / Valor", "Desviación"),
+                         Cercanía = c(mean(closeness(Grafo.8)),
+                                      sd(closeness(Grafo.8))),
+                         Intermediación = c(mean(betweenness(Grafo.8)),
+                                            sd(betweenness(Grafo.8))),
+                         Propia = c(eigen_centrality(Grafo.8)$value, NA),
+                         Densidad = c(edge_density(Grafo.8),NA),
+                         T.Global = c(transitivity(Grafo.8,
+                                                          type = "global"), NA),
+                         T.Local = c(mean(transitivity(Grafo.8,
+                                                              type = "local")
+                                                 ,na.rm = T),NA),
+                         Conectividad = c(edge_connectivity(Grafo.8), NA)
+                         )
+kable(tabla.8.b.1)
+```
+
+Tambien voy a realizar un agrupamiento bajo los pesos; se usará el algoritmo Walktrap:
+
+```{r}
+Group = cluster_walktrap(Grafo.8)
+set.seed(814)
+plot(Group,
+     Grafo.8,
+     main = "Agrupamiento Bajo Walktrap",
+     vertex.label.cex = 0.2)
+```
+
+### c.
+
+- La centralidad es particularmente baja. Aunque el índice de dispersión, que sugiere ser alto, muestra que hay cúmulos de países particularmente mucho mas conflictivos que otros.
+- La intermediación se ve particularmente alta y desviada ya que hay países con una cantidad de conflictos muy alta (especialmente Irak).
+- La densidad de la red es notablemente baja, señalando nuevamente que los países suelen agruparse al presentar conflictos entre ellos.Esta tesis se ve reforzada con el aumento de la transitividad local respecto a la global; indicando que los conflictos se presentan de forma agrupada.
+
+Por otro lado, al algoritmo de agrupamiento ideal para una red no dirigida le costó bastante encontrar agrupaciones mas sencillas. Esto es entendible ya que se le ha proporcionado una distribución de datos cuyos únicas relaciones son los conflictos con otros países. Tal vez si se usa la demás información de la red completa se podría llegar a agrupaciones más claras.
+
+## Punto 9
+
+### Capítulo 6
+
+A pesar de las grandes opciones que ofrecen los paquetes **statnet** y **igraph**, la graficación de las redes con estos métodos se ve limitado porque se realiza de manera estática. De esta manera, se ofrecen las siguientes alternativas:
+
+#### Gráficos Interactivos
+
+En **igraph** se ofrece el uso de *tkplot*. Esto genera un gráfico interactivo donde se puede entrar a cambiar las coordenadas de los puntos para eventualmente conseguir un gráfico final adecuado. A continuación coloco el código y el resultado:
+
+```{r, message=FALSE, warning=FALSE}
+library(intergraph)
+library(igraph)
+
+setwd("C:/Users/thetr/Desktop/Redes/Taller 2")
+
+noordin = read.delim("noordin.txt") # no encontré el conjunto de datos original
+
+Org = grep(pattern = "^ORGAN", x = names(noordin), value = TRUE)
+
+Y = as.matrix(noordin[, Org])
+
+inoordin = graph_from_biadjacency_matrix(Y)
+
+# modificamos las coordenadas
+Coord = tkplot(inoordin,
+               vertex.size=3,
+               vertex.label=V(inoordin)$Org,
+               vertex.color="darkgreen")
+
+# guardamos las nuevas coordenadas
+NewCoords = tkplot.getcoords(Coord)
+
+# graficamos con las nuevas coordenadas
+par(mfrow = c(1,2))
+plot(inoordin,
+     vertex.size = 5, 
+     vertex.label = NA, 
+     vertex.color = "red",
+     main = "Coordenadas Originales")
+
+plot(inoordin,
+     layout = NewCoords, 
+     vertex.size = 5, 
+     vertex.label = NA, 
+     vertex.color = "red", 
+     main = "Coordenadas Modificadas")
+
+```
+
+![Comparación de Coordenadas](tkplot.png)
+
+Tambien se sugieren aproximaciones basadas en graficación interactiva mediante HTML como bajo el uso de Shiny, una de estas es bajo la librería **networkD3** donde se da el siguiente ejemplo:
+
+```{r, message=FALSE, warning=FALSE}
+library(networkD3)
+
+# guardado de una red manual
+src = c("A", "A", "B", "B", "C", "E")
+target = c("B", "C", "C", "D", "B", "C")
+net_edge = data.frame(src, target)
+
+simpleNetwork(net_edge) # se puede graficar el objeto directamente
+```
+
+Esto da una red que puede ser modificada visualmente por el usuario de forma muy interactiva. Su problema sería el costo computacional que ella implica.
+
+```{r}
+net_D3 = simpleNetwork(net_edge) # o se puede guardar en R
+
+saveNetwork(net_D3, 
+            file = 'Net_test1.html',
+            selfcontained = T) # para tenerlo guardado en un html
+
+```
+
+En caso de necesitarse redes mas complejas se usa otra función del mismo paquete:
+
+```{r}
+library(intergraph)
+library(igraph)
+setwd("C:/Users/thetr/Desktop/Redes/Taller 2")
+load("Bali.RData") # finalmente encontré el conjunto de datos
+
+iBali = asIgraph(Bali) # guardado de objeto en igraph
+
+iBali_edge = as_edgelist(iBali) - 1
+iBali_edge = data.frame(iBali_edge)
+iBali_nodes = data.frame(NodeID = as.numeric(V(iBali) - 1),
+                         Group = V(iBali)$role,
+                         Nodesize = igraph::degree(iBali))
+
+forceNetwork(Links = iBali_edge,
+             Nodes = iBali_nodes, 
+             Source = "X1", Target = "X2",
+             NodeID = "NodeID", Nodesize = "Nodesize",
+             Group = "Group")
+```
+
+Este también puede ser guardado en archivos HTML.
+
+Otra aproximación es con el paquete **visNetwork**, basado en JS:
+
+```{r, warning=FALSE}
+library(visNetwork)
+
+iBali_edge = as_edgelist(iBali)
+
+# note que esta necesita un dataframe específico para ambos nodos y aristas
+iBali_edge = data.frame(from = iBali_edge[,1],
+                        to = iBali_edge[,2]) 
+iBali_nodes = data.frame(id = as.numeric(V(iBali)))
+set.seed(955)
+visNetwork(nodes = iBali_nodes, edges = iBali_edge, width = "100%")
+```
+
+Al menos este permite hacer zoom y es menos costoso computacionalmente comparado con **networkD3**. Además que puede ser severamente modificado con los comandos *visOptions()* y *visInteractions*.
+
+Otras aproximaciones toman mas en cuenta el uso de Shiny para la representación; como **statnetWeb**, pero parece no estar correctamente actualizado.
+
+#### Diagramas de Arco
+
+```{r, echo = FALSE}
+load("C:/Users/thetr/Desktop/Redes/Taller 2/Simpsons.rda")
+load("C:/Users/thetr/Desktop/Redes/Taller 2/FIFA_Nether.rda")
+```
+
+Este tipo de diagramas prima su uso en grafos cuyos posicionamiento de nodos no es tan relevante como el patrón de conexiones entre ellos. Un ejemplo es con la serie de los simpsons; este gráfico permite, recibir varias modificaciones para enriquecer su contenido:
+
+```{r}
+library(arcdiagram)
+iSimp = asIgraph(Simpsons)
+simp_edge = as_edgelist(iSimp)
+
+s_grp = V(iSimp)$group
+s_col = c("orange", "lightgrey","lightgreen", "lightblue")
+cols = s_col[s_grp]
+node_deg = igraph::degree(iSimp)
+
+# se puede sacar directamente de la lista de aristas
+set.seed(512) 
+arcplot(simp_edge, 
+        lwd.arcs = 2, 
+        cex.nodes = node_deg / 2,
+        labels = V(iSimp)$vertex.names,
+        col.labels = "darkgreen",
+        font = 1,
+        pch.nodes = 21, 
+        line = 1,
+        col.nodes = cols, 
+        bg.nodes = cols, 
+        show.nodes = T) 
+```
+
+#### Diagramas de Cuerdas
+
+Este tipo de diagramas se usan cuando se busca organizar de manera circular los nodos para mostrar sus relaciones, ya que esta representación funciona para mostrar los flujos de conexiones dentro de la red. El paquete **circlize** es el predilecto para estas representaciones.
+
+```{r, message = FALSE, warning=FALSE}
+library(circlize)
+library(statnet)
+
+FIFAm = as.sociomatrix(FIFA_Nether, attrname = 'passes')
+names = c( # le solicité a gemini colocar la mundialista de holanda2010
+  "Stekelenburg", # GK1
+  "Heitinga",     # DF3
+  "Mathijsen",    # DF4
+  "Van Bronckhorst", # DF5
+  "Van Bommel",   # MF6
+  "Kuyt",         # FW7
+  "Van Persie",   # FW9
+  "Sneijder",     # MF10
+  "Robben",       # FW11 (jugadorazo)
+  "Van der Wiel", # DF2
+  "De Jong"       # MF8
+)
+
+rownames(FIFAm) = names
+colnames(FIFAm) = names
+grid.col = c("#AA3939",        # portero
+             rep("#AA6C39",4), # defensa
+             rep("#2D882D",3), # mediocampo
+             rep("#226666",3)) # delantera
+chordDiagram(FIFAm,
+             directional = T, 
+             grid.col = grid.col, 
+             order = c("Stekelenburg",    # GK1
+                       "Van der Wiel",    # DF2
+                       "Heitinga",        # DF3
+                       "Mathijsen",       # DF4
+                       "Van Bronckhorst", # DF5
+                       "Van Bommel",      # MF6
+                       "De Jong",         # MF8
+                       "Sneijder",        # MF10
+                       "Kuyt",            # FW7
+                       "Van Persie",      # FW9
+                       "Robben"           # FW11
+                       ))
+```
+
+Esto puede funcionar para realizar importantes análisis deportivos, ya que desde estos colores se puede apreciar que el equipo no realiza salidas en largo desde la portería; sino que se acomodó a un juego más adaptado al futbol español de ese momento (construir el juego desde la defensa, po ello la mayoría de líneas son naranjas).
+
+#### Diagramas de Calor
+
+Este tipo de gráficos funcionan para señalar los nodos con mayor importancia en cuanto a conectividad; siguiendo el ejemplo de Holanda 2010:
+
+```{r}
+FIFAm = as.sociomatrix(FIFA_Nether,
+                       attrname = 'passes')
+colnames(FIFAm) = c("Stekelenburg",    # GK1
+                       "Van der Wiel",    # DF2
+                       "Heitinga",        # DF3
+                       "Mathijsen",       # DF4
+                       "Van Bronckhorst", # DF5
+                       "Van Bommel",      # MF6
+                       "De Jong",         # MF8
+                       "Sneijder",        # MF10
+                       "Kuyt",            # FW7
+                       "Van Persie",      # FW9
+                       "Robben"           # FW11
+                       )
+rownames(FIFAm) = c("Stekelenburg",    # GK1
+                       "Van der Wiel",    # DF2
+                       "Heitinga",        # DF3
+                       "Mathijsen",       # DF4
+                       "Van Bronckhorst", # DF5
+                       "Van Bommel",      # MF6
+                       "De Jong",         # MF8
+                       "Sneijder",        # MF10
+                       "Kuyt",            # FW7
+                       "Van Persie",      # FW9
+                       "Robben"           # FW11
+                       )
+palet = colorRampPalette(c("lightblue", "blue")) # rango de colores para los pases
+heatmap(FIFAm[,11:1], 
+        Rowv = NA, 
+        Colv = NA,
+        col = palet(60),
+        scale = "none", 
+        margins = c(11,11))
+```
+
+Y posteriormente se muestran las opciones de graficación que ofrece **ggplot2**.
+
+### Capítulo 8
+
+Se exploran técnicas que pueden funcionar para hallar subgrupos dentro de redes de gran tamaño.
+
+#### Cohesión Social
+
+Se proponen los Cliques; los subgrafos de mayor orden que son completos. Es decir, aquellos donde los nodos que conforman subgrafos dentro del grafo muestran todas las conexiones posibles entre ellos.
+
+Un problema de esta definición es que es muy rígida; la falta de una conexióin puede implicar que el clique simplemente no exista. Esto conlleva a que no son tan comunes en las redes sociales.
+
+Otro acercamiento son los K-Núcleos; que es aquél subgrafo maximal donde cada vértice se conecta a al menos otros K vértices. Esta definición es mas flexible que los Cliques; aunque por esta defición, conllevan la problemática de estar anidados según el orden.
+
+El siguiente conjunto de datos, en el que se revisan las relaciones entre expertos en control de tabaco, muestra cómo se deben revisar estos datos:
+
+```{r, echo = FALSE}
+library(igraph)
+load("C:/Users/thetr/Desktop/Redes/Taller 2/DHHS.rda")
+```
+
+```{r}
+iDHHS = asIgraph(DHHS)
+edge_density(iDHHS) # nueva función graph.density
+
+iDHHS = subgraph_from_edges(iDHHS, E(iDHHS)[collab > 2]) # función actualizada
+edge_density(iDHHS)
+```
+
+Este notorio cambio en la densidad del grafo según la cantidad de colaboraciones entre investigadores sugiere que la mayoría de aristas se presentan en relaciones de una o dos colaboraciones. Para identificar esta estructura, se presenta la función *coreness()*:
+
+```{r}
+coreness = coreness(iDHHS)
+table(coreness)
+```
+
+```{r}
+Vname = vertex_attr(iDHHS,
+                    name = 'vertex.names',
+                    index = V(iDHHS))
+V(iDHHS)$name = Vname
+V(iDHHS)$color = coreness + 1
+
+colors = rainbow(max(coreness))
+op = par(mar = rep(0,4))
+set.seed(338) 
+plot(iDHHS,
+     vertex.label = coreness,
+     vertex.color = colors[coreness])
+```
+
+```{r, echo = FALSE}
+
+par(op)
+
+```
+
+```{r}
+V(iDHHS)$name = coreness
+V(iDHHS)$color = colors[coreness]
+
+iDHHS1_6 = iDHHS
+iDHHS2_6 = induced_subgraph(iDHHS, vids = which(coreness > 1))
+iDHHS3_6 = induced_subgraph(iDHHS, vids = which(coreness > 2))
+iDHHS4_6 = induced_subgraph(iDHHS, vids = which(coreness > 3))
+iDHHS5_6 = induced_subgraph(iDHHS, vids = which(coreness > 4))
+iDHHS6_6 = induced_subgraph(iDHHS, vids = which(coreness > 5))
+
+lay = layout.fruchterman.reingold(iDHHS)
+
+op = par(mfrow = c(3,2), mar = c(3,0,2,0))
+set.seed(932) 
+plot(iDHHS1_6, layout = lay, main = "All k.cores")
+plot(iDHHS2_6, layout = lay[which(coreness > 1),], main = "k-cores 2-6")
+plot(iDHHS3_6, layout = lay[which(coreness > 2),], main = "k-cores 3-6")
+plot(iDHHS4_6, layout = lay[which(coreness > 3),], main = "k-cores 4-6")
+plot(iDHHS5_6, layout = lay[which(coreness > 4),], main = "k-cores 5-6")
+plot(iDHHS6_6, layout = lay[which(coreness > 5),], main = "k-cores 6-6")
+
+```
+
+```{r, echo = FALSE}
+
+par(op)
+
+```
+
+Con esto se puede revisar los subgrupos que habían generado que la densidad de la red cambiara; es de notar que estos agrupamientos de 6 investigadores se van resaltando en la graficación mostrada.
+
+#### Detección de Comunidades
+
+Además de los métodos anteriores (que también funcionan como métodos de detección de comunidades) se presenta la Moludaridad; que señala cuáles clusters de nodos presentan mayor densidad dentro y menor densidad entre ellos.
+
+Esta estadística tiene un rango entre $-\frac{1}{2}$ y $1$; donde valores cercanos a $1$ muestran clustering respecto a una configuración de agrupamiento de los nodos.
+
+Continuando con el ejemplo anterior:
+
+```{r}
+modularity(iDHHS, 
+           (V(iDHHS)$agency + 1)) # agrupamiento según la agencia
+```
+
+Esto muestra que esta variable "agency" logra explicar el agrupamiento de la red. Otro ejemplo:
+
+```{r, echo = FALSE}
+load("C:/Users/thetr/Desktop/Redes/Taller 2/Moreno.rda")
+iMoreno = asIgraph(Moreno)
+table(V(iMoreno)$gender)
+```
+
+Note que al realizarse el comando de modularidad:
+
+```{r}
+modularity(iMoreno, V(iMoreno)$gender)
+```
+
+Esto señala que el agrupamiento según el género explica bastante la estructura de la red.
+
+#### Algoritmos de Detección
+
+Igraph tiene un importante soporte para estos algoritmos; en la lectura se mencionan 9 (tal vez sean mas ahora con las actualizaciones del paquete) que soportan redes con direccionalidad, pesos y múltiples componentes; un algoritmo que funciona con redes de estas tres características es el "Edge-betweeness" (de comando *cluster_edge_betweeness*).
+
+Igraph guarda estas detecciones de comunidades en objetos *communities*. A continuación se sigue con el mismo ejemplo anterior; donde se puede ver, en orden, cómo es que el algoritmo agrupa a los individuos de la red:
+
+```{r}
+eb = cluster_edge_betweenness(iMoreno) # algoritmo considerado
+table(membership(eb))
+```
+
+Este algoritmo presenta 6 agrupaciones distintas; por lo que procedo a calcularle la modularidad:
+
+```{r}
+modularity(eb)
+```
+
+La cual es considerablemente alta. Revisando esto con una graficación básica:
+
+```{r}
+set.seed(2309) 
+plot(eb, iMoreno)
+```
+
+También se pueden realizar comparaciones entre algoritmos de agrupamiento con la función *compare()*; estas comparaciones son realizadas bajo distintas métricas, incluyendo la estadísitca Rand ajustada (comparación bajo una simulación en la que se supone aleatorio el grafo).
+
+```{r}
+cw = cluster_walktrap(iMoreno)
+
+compare(eb, cw, method = "adjusted.rand")
+```
+
+Para terminar, agrego una comparación de los dos tipos de agrupamiento utilizados:
+
+```{r}
+set.seed(2309) 
+op = par(mfrow = c(1,2), mar = c(3,0,2,0)) # toca guardar el objeto de graficación
+plot(eb, iMoreno, main = "Algoritmo Edge-Betweeness")
+plot(cw, iMoreno, main = "Algoritmo Walktrap")
+```
+
+```{r, echo = FALSE}
+par(op)
+```
+
+### Capítulo 9
+
+Se introduce un análisis más exhaustivo a las Redes de Afiliación; aquellas donde los nexos entre individuos no son necesariamente directos. Un ejemplo son los músicos de sesión; no son considerados como miembros oficiales de grupos musicales pero su trabajo sigue aportando al material producido.
+
+Un método para representar estas situaciones son las redes bipartitas; se presentan dos o mas tipos de nodos; en el ejemplo anterior se usan a los músicos involucrados para la creación de un álbum como un tipo de nodo, y a los álbumes en sí como otro tipo de nodo.
+
+A continuación se carga la red bipartita desde la matriz de incidencias:
+
+```{r}
+
+C1 = c(1, 1, 1, 0, 0, 0)
+C2 = c(0, 1, 1, 1, 0, 0)
+C3 = c(0, 0, 1, 1, 1, 0)
+C4 = c(0, 0, 0, 0, 1, 1)
+
+aff.df = data.frame(C1, C2, C3, C4)
+row.names(aff.df) = c("S1", "S2", "S3", "S4", "S5", "S6")
+
+# la función antigua permitía tomar dataframes como matrices
+aff.df = as.matrix(aff.df)
+
+# creación del objeto 
+bn = graph_from_biadjacency_matrix(aff.df)
+
+# matriz de coordenadas
+plt.x = c(rep(2, 6), rep(4, 4))
+plt.y = c(7:2, 6:3)
+lay = as.matrix(cbind(plt.x, plt.y))
+
+# colores para diferenciación
+shapes = c("circle", "square")
+colors = c("blue", "red")
+
+# visualización
+plot(
+  bn, 
+  vertex.color = colors[V(bn)$type + 1], 
+  vertex.shape = shapes[V(bn)$type + 1], 
+  vertex.size = 10, 
+  vertex.label.degree = -pi / 2, 
+  vertex.label.dist = 1.2, 
+  vertex.label.cex = 0.9, 
+  layout = lay
+)
+```
+
+Esta red permite ver un ejemplo en el que hay dos tipos de nodos distintos que van a interconectar varios estudiantes S mediante las clases C, sin que los estudiantes se conecten entre ellos.
+
+Para tratar estos datos es necesario crear afiliaciones desde listas de nodos, por lo que se mostrarán los comandos para ello:
+
+El siguiente comando crea la lista de ejes:
+
+```{r}
+el.df = data.frame(rbind(
+  c("S1", "C1"), 
+  c("S2", "C1"), 
+  c("S2", "C2"), 
+  c("S3", "C1"), 
+  c("S3", "C2"), 
+  c("S3", "C3"), 
+  c("S4", "C2"), 
+  c("S4", "C3"), 
+  c("S5", "C3"), 
+  c("S5", "C4"), 
+  c("S6", "C4")
+))
+el.df
+```
+
+Luego se emplea la función *graph_from_data_frame()* (anteriormente *graph.data.frame()*) para obtener la red bipartita. Este comando **no** permite que **igraph** identifique que es una red bipartita; eso se lo indicamos después.
+
+```{r}
+bn2 = graph_from_data_frame(el.df, directed = F)
+
+V(bn2)$type = V(bn2)$name %in% el.df[,1]
+
+bn2
+```
+
+El argumento "B" muestra que la red es bipartita. Ahora se realiza la graficación:
+
+```{r}
+
+shapes = c("circle", "square")
+colors = c("blue", "red")
+
+set.seed(645)
+plot(
+  bn, 
+  vertex.color = colors[V(bn)$type + 1], 
+  vertex.shape = shapes[V(bn)$type + 1], 
+  vertex.size = 10, 
+  vertex.label.degree = -pi / 2, 
+  vertex.label.dist = 1.2, 
+  vertex.label.cex = 0.9
+)
+```
+
+Aquí se identifica de forma más clara que las conexiones entre estudiantes se dan a través de las clases.
+
+Para visualizar las relaciones que se presenten entre nodos (como entre estudiantes o clases) se recurre al uso de proyecciones; que muestran gráficamente cómo es que se conectan mediante una sola clase. De esta forma se crean las redes :
+
+```{r}
+bn.pr = bipartite_projection(bn)
+```
+
+Esto genera redes conectadas entre el mismo tipo de nodo (estudiante o clase); se puede revisar la densidad de las redes:
+
+```{r}
+(densities = c(edge_density(bn.pr$proj1), edge_density(bn.pr$proj2)))
+
+```
+
+Cuando la densidad de la red original era:
+
+```{r}
+edge_density(bn)
+```
+
+Estas proyecciones realmente están mostrando cuántos enlaces unen ambos nodos:
+
+```{r, message=FALSE}
+library(corrplot)
+
+bn.student = bn.pr$proj1
+bn.class = bn.pr$proj2
+
+par(mfrow = c(1,2))
+corrplot(as.matrix(as_adjacency_matrix(bn.student, attr = "weight") / 2),
+         is.corr = F, 
+         main = "Estudiantes")
+corrplot(as.matrix(as_adjacency_matrix(bn.class, attr = "weight") / 2),
+         is.corr = F,
+         main = "Clases")
+par(mfrow = c(1,1))
+```
+
+Este gráfico muestra (de forma estandarizada) cuáles son los nodos con mayor peso en las proyecciones.
+
+Posteriormente grafico las dos redes proyectadas:
+
+```{r}
+shapes = c("circle", "square")
+colors = c("blue", "red")
+
+op = par(mfrow = c(1, 2))
+set.seed(813)
+plot(
+  bn.student, 
+  vertex.color = "blue", 
+  vertex.shape = "circle", 
+  main = "Students", 
+  edge.width = E(bn.student)$weight * 2, 
+  vertex.size = 15, 
+  vertex.label.degree = -pi / 2, 
+  vertex.label.dist = 1.2, 
+  vertex.label.cex = 1
+)
+
+plot(
+  bn.class, 
+  vertex.color = "red", 
+  vertex.shape = "square", 
+  main = "Classes", 
+  edge.width = E(bn.class)$weight * 2, 
+  vertex.size = 15, 
+  vertex.label.degree = -pi / 2, 
+  vertex.label.dist = 1.2, 
+  vertex.label.cex = 1
+)
+
+par(op)
+```
+
+Para revisar el potencial de análisis que brindan las proyecciones, se trabaja una red de actores y películas de Holywood:
+
+```{r, echo = FALSE, message=FALSE, warning=FALSE}
+load("C:/Users/thetr/Desktop/Redes/Taller 2/hwd.rda")
+hwd = upgrade_graph(hwd)
+```
+
+- Resumen del grafo:
+
+```{r}
+(hl = hwd)
+```
+
+Note que despues del puntero nos indica "UN-B", es decir que la red es no dirigida y bipartita. - Nombre de las películas:
+
+```{r}
+V(hl)$name[1:10]
+```
+
+- Rating de la película (en **I**nternet **M**ovie **D**ata **B**ase):
+
+```{r}
+V(hl)$IMDBrating[1:10]
+```
+
+- Indicador de película o actor:
+
+```{r}
+table(V(hl)$type)
+```
+
+En primer lugar se le dará un rectángulo rojo a las películas y un círculo azul celeste a los actores.
+
+```{r}
+V(hl)$shape = ifelse(V(hl)$type == TRUE, "square", "circle")
+V(hl)$shape[1:10]
+
+V(hl)$color = ifelse(V(hl)$type == TRUE, "red", "lightblue")
+```
+
+Posteriormente, se grafica parte de la red:
+
+```{r}
+h2 = subgraph_from_edges(hl, E(hl)[.inc(V(hl)[name %in% c("The Wolf of Wall Street", "Gangs of New York", "The Departed")])])
+set.seed(617)
+plot(h2, layout = layout_with_kk)
+```
+
+Varias funciones de este capítulo me dieron error. De todas formas, se procede a realizar análisis particulares de la red bipartita:
+
+```{r}
+h1.pr = bipartite_projection(hl)
+
+# proyecciones
+h1.act = h1.pr$proj1
+h1.mov = h1.pr$proj2
+
+# graficación de películas
+op = par(mar = rep(0, 4))
+set.seed(637)
+plot(
+  h1.mov, 
+  vertex.color = "red", 
+  vertex.shape = "circle", 
+  vertex.size = (V(h1.mov)$IMDBrating) - 3, 
+  vertex.label = NA,
+  main = "Red proyectada de películas"
+)
+```
+
+```{r, echo = FALSE}
+op
+```
+
+Realizando análisis descriptivos de esta red se ve:
+
+- Baja densidad:
+
+```{r}
+edge_density(h1.mov)
+```
+
+- Pocos agrupamientos:
+
+```{r}
+count_components(h1.mov)
+```
+
+- Cantidad de actores en común entre distintas películas:
+
+```{r}
+table(E(h1.mov)$weight)
+```
+
+Para representar estas conexiones según cantidad de actores involucrados entre dos películas, se puede realizar la siguiete visualización:
+
+```{r, warnings = F}
+h2.mov = induced_subgraph(h1.mov, vids = clusters(h1.mov)$membership == 1)
+
+plot(
+  h2.mov, 
+  vertex.color = "red", 
+  edge.width = sqrt(E(h1.mov)$weight), 
+  vertex.shape = "circle", 
+  vertex.size = (V(h2.mov)$IMDBrating) - 3, 
+  vertex.label = NA
+)
+```
+
+El análisis de esta red es complicado, por lo que se puede reducir a trabajar desde las películas de sagas famosas y de esta forma realizar análisis sobre ellas. Para mostrar la cantidad de películas conectadas entre sí por cantidad de actores, se usa la función *coreness()*:
+
+```{r}
+table(coreness(h2.mov))
+```
+
+Es decir que la mayoría de películas dentro de la base de datos comparten cuatro actores; desde esta cantidad en particular se pueden estar viendo películas de mayor peso (un posible indicativo de fama ya que las sagas son las que suelen repetir el mismo grupo de actores). A esta forma de agrupación le asignamos el siguiente subgrafo:
+
+```{r}
+h3.mov = induced_subgraph(h2.mov, vids = coreness(h2.mov) > 4)
+set.seed(748)
+plot(
+  h3.mov, 
+  vertex.color = "red", 
+  vertex.shape = "circle", 
+  edge.width = sqrt(E(h1.mov)$weight), 
+  vertex.label.cex = 0.7, 
+  vertex.label.color = "darkgreen", 
+  vertex.label.dist = 0.3, 
+  vertex.size = (V(h3.mov)$IMDBrating) - 3
+)
+```
+
+Tambien para ver mas clara la forma en la que participa el grafo:
+
+```{r}
+h4.mov = induced_subgraph(h2.mov, vids = coreness(h2.mov) > 5)
+set.seed(523)
+plot(
+  h3.mov, 
+  vertex.color = "red", 
+  vertex.shape = "circle", 
+  edge.width = sqrt(E(h1.mov)$weight), 
+  vertex.label.cex = 0.7, 
+  vertex.label.color = "darkgreen", 
+  vertex.label.dist = 0.3, 
+  vertex.size = (V(h3.mov)$IMDBrating) - 3
+)
+```
+
+Acá aumenté la coreness a 5, pero note que se ve de forma más clara que esto corresponde a sagas de películas que repiten el mismo actor; no se nada de Harry Potter pero a la izquierda se aprecian películas en las que ha participado Christian Bale.
+
+## Punto 10
+
+La aplicación de hiveplots es complicada ya que los algoritmos de agrupamiento no logran crar una cantidad de agrupamientos baja que tenga sentido para la cantidad de ejes en este tipo de gráficos.
+
+### Punto 6
+
+#### Heatmap
+
+```{r}
+heatmap(as.matrix(as_adjacency_matrix(Grafo.6)),Rowv = NA, Colv = NA)
+```
+
+### Punto 8
+
+#### Heatmap
+
+```{r}
+heatmap(as.matrix(as_adjacency_matrix(Grafo.8)),Rowv = NA, Colv = NA)
+```
+
+## Punto 11
+
+### Distribución Log-Normal
+
+Esta es usada en redes en las que el crecimiento de los enlaces es multiplicativo, además que cuenta con una moda definida distinta al cero.
+
+$$P(k) = \frac{1}{k\sigma\sqrt{2\pi}} \exp\left( -\frac{(\ln k - \mu)^2}{2\sigma^2} \right)$$
+
+### Distribución Exponencial
+
+Mustra decaimientos de conteos agresivos. No permite conteos muy altos para los nodos, por lo que los hubs no son tan pesados. $$P(k) = \lambda e^{-\lambda k}$$
+
+### Distribución Poisson
+
+Esta distribución corresponde a redes aleatorias, en la que el conteo de conexiones corresponde a una distribución binomial (donde solamente vemos los casos de conexión o desconexión entre dos nodos):
+
+$$P(k) = \left(\begin{array} ( N-1\\k \end{array}\right)p^k(1-p)^{N - k}$$ Donde $N$ es la cantidad de nodos de la red. Tomando en cuenta que la distribución límite de $\lim_{N \rightarrow \infty}$ y $\lim_{p \rightarrow 0}$ es una Poisson. De esta manera, asumiendo que no existan agrupamientos o hubs en la red, y se distribuya de manera aleatoria, el grado sigue esta distribución.
+
+### Ley de Potencias (Corte Exponencial)
+
+Esta es usada para redes sociales. Cuenta con dos componentes relevantes:
+
+$$P(k) = C k^{-\gamma} e^{-k/k_c}$$ Dejando de lado la constante de normalización $C$, $k^{-\gamma}$ trabaja valores pequeños y medianos de $k$. Por otro lado, $e^{-k/k_c}$ ajusta de tal forma que el valor $k_c$ genera un decaimiento exponencial en la probabilidad de hallar conexiones entre nodos cuando $k$ se aproxima.

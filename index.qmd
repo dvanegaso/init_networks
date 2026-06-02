@@ -1,0 +1,549 @@
+---
+title: "Taller 1 -  Análisis Estadístico de Redes"
+author: "Daniel Mauricio Vanegas Oliveros"
+---
+```{r, message=FALSE}
+library(igraph)
+```
+# Punto 1
+
+Se carga el grafo de forma manual:
+```{r}
+G1 = graph_from_literal(1-2,2-3,1-3,2-4,2-5,3-5,4-5)
+```
+
+## a.
+
+
+```{r}
+set.seed(413)
+plot(G1)
+```
+## b.
+
+- Para calcular el **orden** (número de vértices), se usa la función:
+
+```{r}
+vcount(G1) # orden
+```
+
+- Para el **tamaño** (número de aristas):
+```{r}
+ecount(G1)
+```
+
+- Y para el **diámetro** (mayor distancia entre dos vértices):
+```{r}
+diameter(G1)
+```
+
+## c.
+
+El grado indica la cantidad de aristas que conectan a un vértice y se calcula con:
+
+```{r}
+degree(G1)
+```
+
+## d.
+
+```{r}
+set.seed(318)
+plot(induced_subgraph(G1, vids = c(1,2,3,4)))
+```
+
+# 2.
+
+Se carga el digrafo de forma manual:
+```{r}
+G2 = graph_from_literal(1-+3, 2-+3,2-+4, 2-+5,3-+1, 3-+5, 4-+5, 5-+4)
+```
+
+## a.
+
+```{r}
+set.seed(447)
+plot(G2, edge.arrow.size = 0.5)
+```
+
+## b.
+- **Orden**:
+```{r}
+vcount(G2)
+```
+
+- **Tamaño**:
+```{r}
+ecount(G2)
+```
+
+- **Diámetro**:
+```{r}
+diameter(G2)
+```
+
+## c. 
+
+Ya que es un digrafo, toca calcular el grado de salida y entrada. Esto mediante el argumento `..., mode = ,...`:
+- Grado de Salida:
+```{r}
+degree(G2, mode = "out")
+```
+
+- Grado de entrada:
+```{r}
+degree(G2, mode = "in")
+```
+
+## d.
+
+```{r}
+set.seed(450)
+plot(induced_subgraph(G2, vids = c(1,2,3,4)), edge.arrow.size = 0.5)
+```
+
+# 3. 
+
+## a. 
+
+Se podrían identificar 3 estados:
+ - Todos conectados:
+```{r}
+Triad = graph_from_literal(1-2,2-3,1-3)
+plot(Triad)
+```
+ - Solo dos conectados entre sí:
+```{r}
+Triad.1 = graph_from_literal(1-2,3)
+Triad.2 = graph_from_literal(2-3,1)
+Triad.3 = graph_from_literal(1-3,2)
+par(mfrow = c(1,3))
+plot(Triad.1,main = "Solo 1 y 2 conectados")
+plot(Triad.2,main = "Solo 2 y 3 conectados")
+plot(Triad.3,main = "Solo 1 y 3 conectados")
+par(mfrow = c(1,1))
+```
+
+O que ningún nodo se conecte con otros:
+
+```{r}
+Triad = graph_from_literal(1,2,3)
+plot(Triad)
+```
+## b.
+
+A su vez, se podría identificar un isomorfismo entre triadas con solamente dos nodos conectados. 
+
+# 4.
+
+```{r}
+random.graph.matrix = function(n, p = 0.5, dirigido = 0, semilla = 42){
+  matr = matrix(0,n,n)
+  if(dirigido == 0){
+    set.seed(semilla)
+    x = rbinom(n = n*(n - 1)/2, size = 1, prob = p)
+    matr[lower.tri(matr)] = x
+    x = t(matr)
+    matr[upper.tri(matr)] = x[upper.tri(x)]
+  }
+  if(dirigido == 1){
+    set.seed(semilla)
+    x = rbinom(n = n*(n - 1), size = 1, prob = p)
+    x = c(x,x)
+    matr[lower.tri(matr)] = x[1:(n*(n - 1)/2)]
+    matr[upper.tri(matr)] = x[(n*(n - 1)/2 + 1):(n*(n - 1))]
+  }
+  set.seed(426)
+  plot(igraph::graph_from_adjacency_matrix(matr),
+       main = paste("n =",n,"p =",round(p, digits = 3),
+                    "dirigido = ",dirigido),
+       # todo bien pero qué flechas tan feas las de igraph
+       edge.arrow.size = 0.2
+       )# ajustar valores
+  return(matr)
+}
+```
+Ahora ejecuto la función:
+```{r}
+set.seed(515)
+
+(n = rbinom(n = 4, size = 20, prob = 0.5))
+(p = rbeta(n = 4, shape1 = 1, shape2 = 1))
+(dirigido = rbinom(n = 4, size = 1, prob = 0.5))
+
+par(mfrow = c(2,2), mar = c(1, 1, 2, 1))
+
+for (i in 1:4) {
+  random.graph.matrix(n = n[i], p = p[i], dirigido = dirigido[i], semilla = 607)
+}
+par(mfrow = c(1,1), mar = c(1, 1, 1, 1))
+```
+
+# 6.
+
+Haré el punto 6 antes del 5 para convertir la matriz de adyacencia a una de aristas con vector de solitarios y devolverlos a la misma matriz de adyacencia.
+
+```{r}
+adjacency.to.edge = function(adjacency.matrix){
+  # me voy a basar en la función del cuadernillo "Gestión de datos relacionales"
+  n = dim(adjacency.matrix)[1]
+  E = NULL
+  R = which(rowSums(adjacency.matrix) == 0)
+  if(isSymmetric.matrix(adjacency.matrix) == T){
+    for (i in 1:(n - 1)) {
+      if(i %in% R){next}
+      for (j in (i + 1):n) {
+        if(adjacency.matrix[i,j] == 1){
+          E = rbind(E, c(i,j))
+        }
+      }
+    }
+    cat("[[1]] matriz de aristas \n[[2]] aislados")
+    return(list(E,R))
+  }
+  if(isSymmetric.matrix(adjacency.matrix) == F){
+    C = which(colSums(adjacency.matrix) == 0)
+    for (i in 1:n) {
+      if(i %in% R){next}
+      for (j in 1:n) {
+        if(j %in% C || i == j){next}
+        if(adjacency.matrix[i,j] == 1){
+          E = rbind(E, c(i,j))
+        }
+      }
+    }
+    C = intersect(R,C)
+    cat("y[[1]]: matriz de aristas \ny[[2]]: vértices aislados")
+    return(list(E,C))
+  }
+}
+```
+
+Pruebo la función:
+
+```{r}
+x = random.graph.matrix(n = 25, p = 0.1, dirigido = T, semilla = 938)
+y = adjacency.to.edge(x)
+```
+
+Así, queda la matriz de aristas:
+```{r}
+y[[1]]
+```
+
+Y el vector de vértices aislados:
+```{r}
+y[[2]]
+```
+
+# 5.
+
+```{r}
+edge.to.adjacency = function(edge.matrix, vortex, dirigida){
+  n = max(edge.matrix, vortex)
+  matr = matrix(0,n,n)
+  for (i in edge.matrix[,1]) {
+    matr[i,edge.matrix[edge.matrix[,1] == i,2]] = 1
+  }
+  if(dirigida == 1){return(matr)}
+  else{
+    matr = t(matr) + matr
+    return(matr)
+  }
+}
+```
+
+Pruebo la función con la matriz de aristas y vector de aislados:
+```{r}
+x.recuperada = edge.to.adjacency(edge.matrix = y[[1]], vortex = y[[2]], dirigida = T)
+```
+
+Para revisar diferencias entre la matriz original y la recuperada:
+
+```{r}
+sum(x.recuperada - x) # siempre debe dar 0 esta diferencia
+
+par(mfrow = c(1,2), mar = c(1, 1, 1, 1))
+corrplot::corrplot(x.recuperada, is.corr = F)
+corrplot::corrplot(x, is.corr = F)
+par(mfrow = c(1,1), mar = c(1, 1, 1, 1))
+```
+
+# 7.
+
+```{r, echo = FALSE, warning=FALSE}
+
+rm(list = ls())
+
+library(igraph)
+
+
+setwd("C:/Users/thetr/Desktop/Redes")
+
+load("addhealth.RData")
+
+# dimensión de la matriz de vértices (individuos adolescentes)
+dim(dat$X)
+
+# agregaré un identificador a izquierda para cada individuo
+
+n.ind = dim(dat$X)[1]
+
+individuos = cbind((1:n.ind), dat$X)
+
+#### dimensión de la matriz de aristas (amistades)
+dim(dat$E)
+
+amistades = dat$E
+
+#### carga de datos 
+
+Grafo.7 = graph_from_data_frame(d = amistades,
+                              directed = T,
+                              vertices = individuos)
+```
+## a.
+
+Variables Nodales:
+- Género:`0: hombre` y `1: mujer`: Variable Nominal.
+- Raza: `1: Blanco`,`2: Negro`, `3: Hispano`, y `4: Otro`: Variable Nominal.
+- Grado: Rango entre grados 6to y 12vo grado escolar: Variable Ordinal.
+
+## b.
+
+Variables Diádicas:
+- Actividades: Cantidad de actividades extracurriculares de amistad: Variable Cuantitativa.
+
+## c.
+
+- **Orden:**
+
+```{r}
+vcount(Grafo.7) # orden
+```
+
+- **Tamaño:**
+
+```{r}
+ecount(Grafo.7) # tamaño
+```
+
+- **Diámetro:**
+
+```{r}
+diameter(Grafo.7) # diámetro
+```
+
+## d.
+
+```{r}
+par(mfrow = c(1,1), mar = c(1, 1, 1, 1))
+set.seed(725)
+plot(Grafo.7,
+     edge.arrow.size = 0.2,
+     vertex.size = 3,
+     vertex.label = NA,
+     vertex.color = "black",
+     layout = layout_nicely(Grafo.7))
+```
+
+## e.
+
+Los que más emiten son:
+```{r}
+head(sort(degree(Grafo.7, mode = "out"), decreasing = T), n = 5)
+```
+
+Y los que más reciben:
+```{r}
+head(sort(degree(Grafo.7, mode = "in"), decreasing = T), n = 5)
+```
+
+Graficaré los nodos de mayor grado:
+```{r}
+# emiten
+head.vertex.out = as.numeric(labels(head(sort(degree(Grafo.7, , mode = "out"), decreasing = T), n = 5)))
+chosen.ones.out = rep(NA, times = n.ind)
+for (i in head.vertex.out) {
+  chosen.ones.out[i] = i
+}
+
+# recinen
+head.vertex.in = as.numeric(labels(head(sort(degree(Grafo.7, , mode = "in"), decreasing = T), n = 5)))
+chosen.ones.in = rep(NA, times = n.ind)
+for (i in head.vertex.in) {
+  chosen.ones.in[i] = i
+}
+
+par(mfrow = c(1,2), mar = c(1, 1, 1, 1))
+set.seed(725)
+plot(Grafo.7,
+     edge.arrow.size = 0.2,
+     vertex.size = 3,
+     vertex.label = chosen.ones.out,
+     vertex.color = "darkgrey",
+     vertex.label.color = "blue",
+     layout = layout_nicely(Grafo.7), 
+     main = "Nodos que más emiten")
+set.seed(725)
+plot(Grafo.7,
+     edge.arrow.size = 0.2,
+     vertex.size = 3,
+     vertex.label = chosen.ones.in,
+     vertex.color = "darkgrey",
+     vertex.label.color = "blue",
+     layout = layout_nicely(Grafo.7), 
+     main = "Nodos que más reciben")
+```
+
+# 8.
+
+```{r, message=FALSE}
+rm(list = ls())
+
+library(igraph)
+
+setwd("C:/Users/thetr/Desktop/Redes/Taller 1")
+
+# cargado de datos
+load("conflict.RData")
+paises = dat$X
+dim(paises)
+
+# Tenemos un total de 
+n.pais = dim(paises)[1]
+# países en esta red.
+
+conflictos = dat$Y
+dim(conflictos)
+
+indices = dat$D
+dim(indices)
+
+# declaración de grafo
+Grafo.8 = graph_from_adjacency_matrix(adjmatrix = conflictos)
+```
+
+## a.
+
+Variables Nodales:
+- Población: Población (en millones) que habita el país. Variable Cuantitativa Contínua.
+- PIB: Producto Interno Bruto de cada país. Variable Cuantitativa Contínua.
+- Polity: Índice de democracia de cada país. Variable Cuantitativa Contínua de rango entre -10 y 10.
+
+## b.
+Variables Diádicas:
+
+- Comercio: Comercio entre ambos países. Está bajo un rango entre -100 y 100, por lo que podría considerársele como balanza comercial. Variable Cuantitativa.
+- Importaciones: Importaciones entre países. Variable Contínua (posiblemente en millones de dólares).
+- Organizaciones Intergubernamentales: Variable Contínua.
+- Distancia Geográfica: Distancia entre ambos países. Variable Cuantitativa.
+
+
+##c.
+
+- **Orden:**
+
+```{r}
+vcount(Grafo.8) # orden
+```
+
+- **Tamaño:**
+
+```{r}
+ecount(Grafo.8) # tamaño
+```
+
+- **Diámetro:**
+
+```{r}
+diameter(Grafo.8) # diámetro
+```
+
+## d.
+
+```{r}
+par(mfrow = c(1,1), mar = c(1,1,1,1))
+set.seed(716)
+plot(Grafo.8, 
+     edge.arrow.size = 0.2,
+     vertex.size = 3,
+     vertex.label = NA,
+     layout = layout_nicely(Grafo.8))
+```
+
+## e.
+
+Como es un digrafo se muestran los más:
+
+- Emisores de conflictos:
+```{r}
+head(sort(degree(Grafo.8, mode = "out"), decreasing = T), n = 5)
+```
+
+- Receptores de conflictos:
+```{r}
+head(sort(degree(Grafo.8, mode = "in"), decreasing = T), n = 5)
+```
+
+# 9.
+
+Los grafos se pueden clasificar en distintos tipos; **completos** donde todos los vértices se conectan entre sí, **d-regulares** donde todos los vértices tienen el mismo grado *d*, y los **árboles** que no admiten ciclos, que a su ves pueden clasificarse según su direccionalidad, la existencia de "raíces" (vértices que solo tienen salida) u "hojas" (vértices que únicamente tienen entrada). 
+
+Debido a la abstracción que conlleva la teoría de grafos, estas clasificaciones sirven para identificar qué tipo de red se va a modelar; los árboles pueden funcionar para, valga la redundancia, árboles genealógicos; ya que cuentan con direccionalidad y, por tanto, con "hojas" y "raíces". A su vez, los árboles completos modelan relaciones grupales. 
+
+```{r}
+set.seed(725)
+par(mfrow = c(2,2), mar = c(1,1,1,1))
+
+plot(make_full_graph(21),
+     main = "Grafo *Completo* de 21 Vértices")
+plot(make_ring(21),
+     main = "Grafo 2-regular de 21 Vértices")
+plot(make_tree(21, children = 3),
+     main = "Grafo de 21 Vértices y 3 'Niños' c/u",
+     edge.arrow.size = 0.2)
+plot(make_star(21, mode = "undirected"),
+     main = "Grafo 21-estrella")
+```
+
+Volviendo al texto, se precisa en el Gráfico Acíclico Dirigido; este es particularmente útil en modelar causalidad; como en la suposición de distribuciones previas en un contexto bayesiano. Por suposición, este solamente es dirigido, mas no necesariamente es un árbol al quitársele su direccionalidad; ya que esto puede dar lugar a ciclos (que por supuesto, es precisamente lo que no ocurre en grafos de tipo árbol). La instrucción `is_dag()` permite identificar DAG's de forma rápida en esta librería.
+
+También se muestran las redes bipartitas, en la que se relacionan dos conjuntos disyuntos de vértices $V_1$ y $V_2$. Un ejemplo, además del brindado por el libro, son las personas y marcas de celular:
+
+```{r}
+celular = graph_from_literal(persona1:persona2:persona3,
+                           celular1:celular2,
+                           persona1:persona3 - celular1,
+                           persona2:persona3 - celular2)
+# se emparejan a las personas con sus celulares
+V(celular)$type = grepl("^celular", V(celular)$name)
+print_all(celular, v = T)
+```
+Ahora, una opción es considerar subgrafos cuya relación consiste en elementos que comparten vértices del otro conjunto $V_i$ de la red bipartita; llamados proyecciones:
+
+```{r}
+proyección = bipartite_projection(celular)
+print_all(proyección[[1]])
+```
+Esta proyección mostraría que la persona 3 comparte marca de celular.
+
+```{r}
+print_all(proyección[[2]])
+```
+Y esta indica que ambos celulares son comprados por todas las personas de la red.
+
+# 10.
+
+Este problema puede reducirse a tratar cada masa de tierra como un nodo; el cruce de un puente indica un grado; Ahora, como la condición inicial es cruzar un puente una sola vez, entonces el grado de cada nodo -la cantidad de veces que se pisa cada pedazo de tierra en el camino- debe ser par (entra y sale de la masa de tierra una sola vez por puentes distintos). El tema es que la abstracción del problema reduce a Königsberg al siguiente grafo:
+
+```{r}
+konigsberg = graph_from_literal(1-+2, 1-+3, 2-+3, 2-+4, 3-+4,
+                                1+-2, 2+-3, 2+-4)
+degree(konigsberg)
+```
+Demostrando que es imposible cruzar los 7 puentes de Königsberg. Irónico que es el primer problema matemático resuelto sin una demostración.
+
+# 11.
+
+Esta paradoja consiste en que dado cualquier grafo, el valor esperado del grado de cualquier nodo vecino, es mayor o igual al del grado de un nodo en particular. Esto ocurre porque existen nodos cuyo grado resalta sobre los de otros nodos; generando que la cantidad de amistades esté sesgada a favor de aquellos de mayor grado.

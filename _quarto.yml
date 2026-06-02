@@ -1,0 +1,24 @@
+project:
+  type: website
+  output-dir: docs
+
+website:
+  title: "Talleres de Redes"
+  navbar:
+    background: primary
+    left:
+      - text: "Tsller 1 Redes"
+        href: index.qmd
+      - text: "Taller 2 Redes"
+        href: about.qmd
+      - text: "Análisis de Relatoría"
+        href: texto.qmd
+
+format:
+  html:
+    theme: flatly
+    css: styles.css
+    toc: true
+
+editor: visual
+
